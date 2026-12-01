@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRT Huechuraba Queue</title>
+<meta name="description" content="When is the queue shortest at PRT Huechuraba? Vehicles counted from the public camera every 15 minutes.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --empty: #f0efec;
+    --accent: #2a78d6; --line: #2a78d6; --ref: #898781;
+    --s1: #cde2fb; --s2: #9ec5f4; --s3: #6da7ec; --s4: #3987e5; --s5: #256abf; --s6: #184f95; --s7: #0d366b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --empty: #232322;
+      --accent: #3987e5; --line: #3987e5; --ref: #898781;
+      --s1: #0d366b; --s2: #104281; --s3: #184f95; --s4: #256abf; --s5: #3987e5; --s6: #6da7ec; --s7: #b7d3f6;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --empty: #232322;
+    --accent: #3987e5; --line: #3987e5; --ref: #898781;
+    --s1: #0d366b; --s2: #104281; --s3: #184f95; --s4: #256abf; --s5: #3987e5; --s6: #6da7ec; --s7: #b7d3f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .sub { color: var(--ink-2); margin: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+          padding: 16px; margin-top: 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 20px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--ink-2); padding: 6px 12px;
+                font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .filters label { font-size: 13px; color: var(--ink-2); margin-right: 6px; }
+  .best { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .best div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .best b { display: block; font-size: 18px; }
+  .best span { color: var(--ink-2); font-size: 13px; }
+  .scroll { overflow-x: auto; margin-top: 12px; }
+  .heat { display: grid; gap: 2px; min-width: 760px; }
+  .heat .rl { font-size: 12px; color: var(--ink-2); align-self: center; padding-right: 6px; }
+  .heat .cl { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .heat .c { height: 30px; border-radius: 3px; background: var(--empty); }
+  .heat .c:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+  .legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 22px; height: 12px; border-radius: 2px; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink);
+         border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+         box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 240px; }
+  #tip b { display: block; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .snap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .snap img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); }
+  details summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { padding: 3px 8px; border-bottom: 1px solid var(--grid); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  #status { margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PRT Huechuraba queue</h1>
+  <p class="sub">Vehicles in the inspection lanes, counted from the public camera every 15 minutes
+    (Mon–Sat, 06:30–16:30). Lower is better.</p>
+  <p class="muted" id="meta">Loading…</p>
+
+  <div class="filters">
+    <div><label>Day of month</label><span class="seg" id="f-dom">
+      <button data-v="all" aria-pressed="true">All</button><button data-v="1-10">1–10</button>
+      <button data-v="11-20">11–20</button><button data-v="21-31">21–31</button></span></div>
+    <div><label>Period</label><span class="seg" id="f-period">
+      <button data-v="all" aria-pressed="true">All data</button><button data-v="28">Last 4 weeks</button></span></div>
+  </div>
+
+  <section class="card">
+    <h2>Best times to go</h2>
+    <p class="muted">Lowest average count, among slots with at least <span id="minn"></span> snapshots.</p>
+    <div class="best" id="best"></div>
+  </section>
+
+  <section class="card">
+    <h2>Average vehicles by weekday and time</h2>
+    <div class="scroll"><div class="heat" id="heat"></div></div>
+    <div class="legend" id="legend"></div>
+    <details style="margin-top:12px"><summary>Show as table</summary><div class="scroll" id="table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2 id="day-title">Latest day</h2>
+    <p class="muted" id="day-sub"></p>
+    <div id="day"></div>
+  </section>
+
+  <section class="card">
+    <h2>Latest snapshot</h2>
+    <div class="snap"><img id="snap" alt="Latest annotated camera snapshot of the inspection lanes"><span class="muted" id="snap-cap"></span></div>
+  </section>
+  <p class="muted" id="status"></p>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WD_LONG = {Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"Friday",Sat:"Saturday"};
+const SLOTS = []; for (let m = 6*60+30; m <= 16*60+30; m += 15) SLOTS.push(m);
+const fmt = m => `${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
+const slotOf = t => { const [h, mi] = t.split(":").map(Number); return Math.floor((h*60+mi)/15)*15; };
+const state = { dom: "all", period: "all" };
+let rows = [];
+
+function parseCSV(text) {
+  const [head, ...lines] = text.trim().split(/\r?\n/);
+  const keys = head.split(",");
+  return lines.map(l => { const v = l.split(","); return Object.fromEntries(keys.map((k, i) => [k, v[i]])); });
+}
+
+function filtered() {
+  let r = rows.filter(x => x.status === "ok" && x.vehicles !== "");
+  if (state.dom !== "all") { const [a, b] = state.dom.split("-").map(Number); r = r.filter(x => +x.day_of_month >= a && +x.day_of_month <= b); }
+  if (state.period !== "all" && r.length) {
+    const last = new Date(rows[rows.length-1].date); last.setDate(last.getDate() - Number(state.period));
+    const cut = last.toISOString().slice(0, 10); r = r.filter(x => x.date > cut);
+  }
+  return r;
+}
+
+function aggregate(r) {
+  const g = {};
+  for (const x of r) {
+    const k = `${x.weekday}|${slotOf(x.time)}`;
+    (g[k] ||= []).push(+x.vehicles);
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(g)) out[k] = { avg: v.reduce((a, b) => a + b, 0) / v.length, max: Math.max(...v), n: v.length };
+  return out;
+}
+
+const STEPS = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7"];
+function bucket(v, max) { return Math.min(STEPS.length - 1, Math.floor((v / Math.max(max, 1)) * STEPS.length)); }
+
+const tip = document.getElementById("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = e.clientY + 14 + tip.offsetHeight > innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+function renderHeat(agg) {
+  const heat = document.getElementById("heat");
+  heat.style.gridTemplateColumns = `40px repeat(${SLOTS.length}, minmax(14px, 1fr))`;
+  const max = Math.max(1, ...Object.values(agg).map(a => a.avg));
+  let html = `<div></div>` + SLOTS.map(m => `<div class="cl">${m % 60 === 0 ? fmt(m) : ""}</div>`).join("");
+  for (const d of WD) {
+    html += `<div class="rl">${d}</div>`;
+    for (const m of SLOTS) {
+      const a = agg[`${d}|${m}`];
+      const bg = a ? `background:var(${STEPS[bucket(a.avg, max)]})` : "";
+      html += `<div class="c" style="${bg}" data-k="${d}|${m}"></div>`;
+    }
+  }
+  heat.innerHTML = html;
+  heat.querySelectorAll(".c").forEach(c => {
+    c.addEventListener("mousemove", e => {
+      const [d, m] = c.dataset.k.split("|"); const a = agg[c.dataset.k];
+      showTip(e, `<b>${WD_LONG[d]} ${fmt(+m)}</b>` + (a ? `Average ${a.avg.toFixed(1)} vehicles<br>Max ${a.max} · ${a.n} snapshot${a.n > 1 ? "s" : ""}` : "No data yet"));
+    });
+    c.addEventListener("mouseleave", hideTip);
+  });
+  const lg = document.getElementById("legend");
+  lg.innerHTML = `<span>Fewer</span>` + STEPS.map(s => `<i style="background:var(${s})"></i>`).join("") +
+    `<span>More (up to ${max.toFixed(1)} avg)</span><i style="background:var(--empty);margin-left:12px"></i><span>No data</span>`;
+  let t = `<table><tr><th>Time</th>${WD.map(d => `<th>${d}</th>`).join("")}</tr>`;
+  for (const m of SLOTS) t += `<tr><td>${fmt(m)}</td>${WD.map(d => { const a = agg[`${d}|${m}`]; return `<td>${a ? a.avg.toFixed(1) : "–"}</td>`; }).join("")}</tr>`;
+  document.getElementById("table").innerHTML = t + "</table>";
+}
+
+function renderBest(agg) {
+  const ns = Object.values(agg).map(a => a.n);
+  const minN = Math.max(1, Math.min(3, Math.max(0, ...ns)));  // relaxes while data is scarce
+  document.getElementById("minn").textContent = minN;
+  // Only slots when the plant is open (07:30-16:30): that's when you can actually go.
+  const list = Object.entries(agg)
+    .map(([k, a]) => { const [d, m] = k.split("|"); return { d, m: +m, ...a }; })
+    .filter(x => x.n >= minN && x.m >= 7*60+30 && x.m <= 16*60+30)
+    .sort((a, b) => a.avg - b.avg || b.n - a.n).slice(0, 6);
+  document.getElementById("best").innerHTML = list.length
+    ? list.map(x => `<div><b>${WD_LONG[x.d]} ${fmt(x.m)}</b><span>${x.avg.toFixed(1)} vehicles avg · ${x.n} snapshot${x.n > 1 ? "s" : ""}</span></div>`).join("")
+    : `<span class="muted">Not enough data yet.</span>`;
+}
+
+function renderDay(agg) {
+  const ok = rows.filter(x => x.status === "ok" && x.vehicles !== "");
+  const el = document.getElementById("day");
+  if (!ok.length) { el.innerHTML = `<span class="muted">No data yet.</span>`; return; }
+  const date = ok[ok.length-1].date, wd = ok[ok.length-1].weekday;
+  const pts = ok.filter(x => x.date === date).map(x => { const [h, m] = x.time.split(":").map(Number); return { m: h*60+m, v: +x.vehicles, t: x.time }; }).sort((a, b) => a.m - b.m);
+  const typ = SLOTS.map(m => ({ m, a: agg[`${wd}|${m}`] })).filter(x => x.a);
+  document.getElementById("day-title").textContent = `${WD_LONG[wd] || wd} ${date}`;
+  document.getElementById("day-sub").textContent = `Blue: that day's counts. Gray dashed: typical ${WD_LONG[wd] || wd} (average with current filters).`;
+  const W = 1000, H = 220, L = 34, R = 10, T = 10, B = 26;
+  const x0 = SLOTS[0], x1 = SLOTS[SLOTS.length-1];
+  const ymax = Math.max(4, ...pts.map(p => p.v), ...typ.map(x => x.a.avg));
+  const X = m => L + (m - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vehicle counts through the latest day">`;
+  const step = ymax > 12 ? 5 : 2;
+  for (let v = 0; v <= ymax; v += step) s += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(${v ? "--grid" : "--axis"})"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  for (let m = 7*60; m <= x1; m += 60) s += `<text x="${X(m)}" y="${H-6}" text-anchor="middle">${fmt(m)}</text>`;
+  if (typ.length > 1) s += `<polyline fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4" points="${typ.map(x => `${X(x.m)},${Y(x.a.avg)}`).join(" ")}"/>`;
+  if (pts.length > 1) s += `<polyline fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" points="${pts.map(p => `${X(p.m)},${Y(p.v)}`).join(" ")}"/>`;
+  s += pts.map((p, i) => `<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="4" fill="var(--line)" stroke="var(--surface)" stroke-width="2"/><circle class="hit" data-i="${i}" cx="${X(p.m)}" cy="${Y(p.v)}" r="14" fill="transparent"/>`).join("");
+  el.innerHTML = s + `</svg>`;
+  el.querySelectorAll(".hit").forEach(c => {
+    c.addEventListener("mousemove", e => { const p = pts[c.dataset.i]; const a = agg[`${wd}|${Math.floor(p.m/15)*15}`];
+      showTip(e, `<b>${p.t}</b>${p.v} vehicles` + (a ? `<br>Typical: ${a.avg.toFixed(1)}` : "")); });
+    c.addEventListener("mouseleave", hideTip);
+  });
+}
+
+function renderSnap() {
+  const last = [...rows].reverse().find(x => x.status === "ok" && x.vehicles !== "");
+  if (!last) return;
+  document.getElementById("snap").src = `data/thumbs/${last.date}/${last.time.replace(":", "")}.jpg`;
+  document.getElementById("snap-cap").textContent = `${last.date} ${last.time} · ${last.vehicles} vehicles counted (green boxes; gray = ignored)`;
+}
+
+function render() {
+  const r = filtered(), agg = aggregate(r);
+  renderBest(agg); renderHeat(agg); renderDay(agg); renderSnap();
+  const days = new Set(r.map(x => x.date)).size;
+  document.getElementById("status").textContent = `${r.length} snapshots over ${days} day${days === 1 ? "" : "s"} match the filters.`;
+}
+
+for (const id of ["f-dom", "f-period"]) {
+  document.getElementById(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    for (const x of e.currentTarget.querySelectorAll("button")) x.setAttribute("aria-pressed", x === b);
+    state[id === "f-dom" ? "dom" : "period"] = b.dataset.v; render();
+  });
+}
+
+async function load() {
+  try {
+    const res = await fetch(`data/counts.csv?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    rows = parseCSV(await res.text());
+    const last = rows[rows.length-1];
+    const bad = rows.filter(x => x.status !== "ok").length;
+    document.getElementById("meta").textContent = `${rows.length} snapshots since ${rows[0].date} · last update ${last.date} ${last.time}` + (bad ? ` · ${bad} failed captures excluded` : "") + " · refreshes every 5 min";
+    render();
+  } catch (e) { document.getElementById("meta").textContent = "Could not load data/counts.csv (" + e.message + ")"; }
+}
+load(); setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>

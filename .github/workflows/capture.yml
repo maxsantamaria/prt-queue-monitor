@@ -84,6 +84,6 @@ jobs:
         with:
           name: snapshot-${{ github.run_id }}
           path: out/*.jpg
-          # ~300 KB x ~1,100 runs/month; 30 days keeps this under the free 500 MB artifact storage.
-          retention-days: 30
+          # Public repo: artifact storage is free, so keep the maximum.
+          retention-days: 90
           if-no-files-found: ignore

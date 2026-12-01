@@ -10,7 +10,7 @@ with the shortest queue.
 - `data/counts.csv` — one row per snapshot: time, weekday, day of month, vehicle count, status.
 - `data/thumbs/<date>/<HHMM>.jpg` — annotated crop of the lanes for each snapshot (green = counted,
   grey = ignored, yellow = counting area, red = excluded parked spot). Use these to spot-check counts.
-- Full-size images — attached to each workflow run as an artifact, kept 30 days.
+- Full-size images — attached to each workflow run as an artifact, kept 90 days.
 
 ## Files
 
@@ -20,3 +20,9 @@ with the shortest queue.
 
 `status` values: `ok`, `fetch_failed` (camera returned nothing after 5 tries),
 `stale_image` (camera image older than 10 minutes).
+
+## Dashboard
+
+`index.html` is served by GitHub Pages at https://maxsantamaria.github.io/prt-queue-monitor/.
+It reads `data/counts.csv` in the browser, so it updates with every capture (Pages redeploys
+after each commit, usually within a minute or two). The open page re-reads the CSV every 5 minutes.
