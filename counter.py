@@ -1,0 +1,65 @@
+"""Count vehicles waiting in the PRT Huechuraba inspection lanes from one camera snapshot."""
+from PIL import Image, ImageDraw
+
+# All coordinates are pixels in the camera's 1920x1080 image.
+# Area where waiting / in-inspection vehicles are counted (the lanes).
+ZONE = [(900, 545), (1300, 545), (1920, 880), (1920, 1080),
+        (1300, 1080), (1220, 993), (973, 640)]
+# Spots inside ZONE that are occupied by parked cars, not the queue.
+EXCLUDE = [
+    [(1175, 500), (1270, 500), (1270, 570), (1175, 570)],  # silver car parked by the tree
+]
+# Crop saved as the thumbnail (lanes area only).
+CROP = (780, 440, 1920, 1080)
+VEHICLE_CLASSES = [2, 3, 5, 7]  # COCO: car, motorcycle, bus, truck
+MODEL_NAME = "yolov8s.pt"
+IMGSZ = 1280
+CONF = 0.25
+
+
+def _inside(p, poly):
+    x, y = p
+    c = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def _anchor(box):
+    """Point near the bottom-centre of a box: where the vehicle touches the ground."""
+    x1, y1, x2, y2 = box
+    return ((x1 + x2) / 2, y2 - 0.15 * (y2 - y1))
+
+
+def is_counted(box):
+    p = _anchor(box)
+    return _inside(p, ZONE) and not any(_inside(p, e) for e in EXCLUDE)
+
+
+def load_model():
+    from ultralytics import YOLO
+    return YOLO(MODEL_NAME)
+
+
+def count(model, image_path):
+    """Return (vehicle_count, annotated_thumbnail PIL image)."""
+    r = model.predict(image_path, imgsz=IMGSZ, conf=CONF, classes=VEHICLE_CLASSES,
+                      agnostic_nms=True, verbose=False)[0]
+    im = Image.open(image_path).convert("RGB")
+    d = ImageDraw.Draw(im)
+    d.line(ZONE + [ZONE[0]], fill=(255, 255, 0), width=4)
+    for e in EXCLUDE:
+        d.line(e + [e[0]], fill=(255, 0, 0), width=3)
+    n = 0
+    for box, conf in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
+        if is_counted(box):
+            n += 1
+            d.rectangle(box, outline=(0, 255, 0), width=4)
+            d.text((box[0] + 3, box[1] + 3), f"{conf:.2f}", fill=(0, 255, 0))
+        else:
+            d.rectangle(box, outline=(150, 150, 150), width=2)
+    thumb = im.crop(CROP)
+    ImageDraw.Draw(thumb).text((10, 10), f"vehicles: {n}", fill=(255, 255, 0))
+    return n, thumb
