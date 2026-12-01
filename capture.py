@@ -20,7 +20,8 @@ CAMERA_URL = "https://pti-cameras.cl.tuv.com/camaras/10.57.6.222_Cam08/imagen.jp
 TZ = ZoneInfo("America/Santiago")
 OPEN_DAYS = range(0, 6)          # Monday..Saturday
 # 16:44 instead of 16:30: GitHub sometimes starts scheduled runs a few minutes late.
-OPEN_FROM, OPEN_TO = (7, 30), (16, 44)
+# Starts at 06:30 because people queue before the 07:30 opening.
+OPEN_FROM, OPEN_TO = (6, 30), (16, 44)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH = os.path.join(ROOT, "data", "counts.csv")
 THUMB_DIR = os.path.join(ROOT, "data", "thumbs")

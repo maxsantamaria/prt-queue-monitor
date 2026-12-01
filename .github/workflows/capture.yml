@@ -2,10 +2,11 @@ name: capture
 
 on:
   schedule:
-    # Every 15 min, Mon-Sat 07:30-16:30 Chile time. Cron is UTC and Chile switches between
-    # UTC-3 (summer) and UTC-4 (winter), so this covers both; capture.py skips runs outside hours.
-    - cron: "30,45 10 * * 1-6"
-    - cron: "*/15 11-19 * * 1-6"
+    # Every 15 min, Mon-Sat 06:30-16:30 Chile time (opens 07:30, people queue earlier).
+    # Cron is UTC and Chile switches between UTC-3 (summer) and UTC-4 (winter), so this
+    # covers both; the hours check below skips runs outside the window.
+    - cron: "30,45 9 * * 1-6"
+    - cron: "*/15 10-19 * * 1-6"
     - cron: "0,15,30 20 * * 1-6"
   workflow_dispatch:
     inputs:
@@ -32,7 +33,7 @@ jobs:
         id: hours
         run: |
           d=$(date +%u); hm=$(date +%H%M)
-          if [ "${{ inputs.force }}" = "true" ] || { [ "$d" -le 6 ] && [ "$hm" -ge 0730 ] && [ "$hm" -le 1644 ]; }; then
+          if [ "${{ inputs.force }}" = "true" ] || { [ "$d" -le 6 ] && [ "$hm" -ge 0630 ] && [ "$hm" -le 1644 ]; }; then
             echo "open=true" >> "$GITHUB_OUTPUT"
           else
             echo "Outside opening hours ($(date)), skipping."
@@ -83,5 +84,6 @@ jobs:
         with:
           name: snapshot-${{ github.run_id }}
           path: out/*.jpg
-          retention-days: 90
+          # ~300 KB x ~1,100 runs/month; 30 days keeps this under the free 500 MB artifact storage.
+          retention-days: 30
           if-no-files-found: ignore
