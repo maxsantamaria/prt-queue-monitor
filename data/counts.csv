@@ -1,2 +1,3 @@
 timestamp,date,weekday,day_of_month,time,vehicles,camera_age_s,status
 2026-12-01T15:38:28-03:00,2026-12-01,Tue,1,15:38,2,19,ok
+2026-12-01T15:42:41-03:00,2026-12-01,Tue,1,15:42,9,17,ok
