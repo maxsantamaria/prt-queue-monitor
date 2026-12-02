@@ -57,8 +57,9 @@ jobs:
         with:
           path: |
             .venv
-            yolov8s.pt
-          key: venv-${{ steps.py.outputs.python-version }}-${{ hashFiles('requirements.txt') }}
+            yolo11m.pt
+          # Includes the model name so changing models refreshes the cached weights.
+          key: venv-${{ steps.py.outputs.python-version }}-${{ hashFiles('requirements.txt') }}-yolo11m
 
       - name: Install dependencies
         if: steps.hours.outputs.open == 'true' && steps.cache.outputs.cache-hit != 'true'

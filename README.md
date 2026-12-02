@@ -2,7 +2,7 @@
 
 Every 15 minutes (Mon–Sat, 06:30–16:30 Chile time; it opens 07:30 but people queue earlier) a GitHub Actions job grabs the
 [PRT Huechuraba camera](https://www.prt.tuv.com/prt-huechuraba) snapshot, counts the vehicles in
-the inspection lanes with YOLOv8s, and commits the result. The goal: find the days and times
+the inspection lanes with YOLO11m, and commits the result. The goal: find the days and times
 with the shortest queue.
 
 ## Where things are

@@ -15,9 +15,12 @@ EXCLUDE = [
 # Crop saved as the thumbnail (lanes area only).
 CROP = (780, 440, 1920, 1080)
 VEHICLE_CLASSES = [2, 3, 5, 7]  # COCO: car, motorcycle, bus, truck
-MODEL_NAME = "yolov8s.pt"
-IMGSZ = 1280
-CONF = 0.25
+# YOLO11m at full resolution with a low threshold: finds cars partly hidden behind other
+# cars or trees at the far end, which yolov8s at 1280 px missed. Checked on all snapshots so
+# far without double counts.
+MODEL_NAME = "yolo11m.pt"
+IMGSZ = 1920
+CONF = 0.15
 
 
 def _inside(p, poly):
