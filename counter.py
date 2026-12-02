@@ -2,9 +2,12 @@
 from PIL import Image, ImageDraw
 
 # All coordinates are pixels in the camera's 1920x1080 image.
-# Area where waiting / in-inspection vehicles are counted (the lanes).
-ZONE = [(900, 545), (1300, 545), (1920, 880), (1920, 1080),
-        (1300, 1080), (1220, 993), (973, 640)]
+# Area where waiting / in-inspection vehicles are counted: the lanes plus, at the far end,
+# the left-turn path between the lanes and the inspection booth (all lanes turn left there).
+# The top edge (y=540) stays below the parked row along the back fence; the bottom-left edge
+# (y~605-610) stays above the spot right behind the booth where a car is often parked.
+ZONE = [(780, 540), (1300, 540), (1920, 880), (1920, 1080),
+        (1300, 1080), (1220, 993), (973, 640), (940, 610), (780, 605)]
 # Spots inside ZONE that are occupied by parked cars, not the queue.
 EXCLUDE = [
     [(1175, 500), (1270, 500), (1270, 570), (1175, 570)],  # silver car parked by the tree
