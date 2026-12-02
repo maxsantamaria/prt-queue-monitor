@@ -124,7 +124,7 @@
 
   <section class="card">
     <h2>Best times to go</h2>
-    <p class="muted">Lowest average count during opening hours, among slots with at least <span id="minn"></span> snapshots.</p>
+    <p class="muted">Lowest average count during opening hours, among slots seen on at least <span id="minn"></span>.</p>
     <div class="best" id="best"></div>
   </section>
 
@@ -171,13 +171,19 @@ function filtered() {
 }
 
 function aggregate(r) {
+  // Several snapshots of one slot on the same day (e.g. manual test runs) count as one day,
+  // averaged first, so a slot's weight is the number of different days seen.
   const g = {};
   for (const x of r) {
     const k = `${x.weekday}|${slotOf(x.time)}`;
-    (g[k] ||= []).push(+x.vehicles);
+    ((g[k] ||= {})[x.date] ||= []).push(+x.vehicles);
   }
+  const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
   const out = {};
-  for (const [k, v] of Object.entries(g)) out[k] = { avg: v.reduce((a, b) => a + b, 0) / v.length, max: Math.max(...v), n: v.length };
+  for (const [k, byDay] of Object.entries(g)) {
+    const days = Object.values(byDay);
+    out[k] = { avg: mean(days.map(mean)), max: Math.max(...days.flat()), n: days.length };
+  }
   return out;
 }
 
@@ -207,7 +213,7 @@ function renderHeat(agg) {
   heat.querySelectorAll(".c").forEach(c => {
     c.addEventListener("mousemove", e => {
       const [d, m] = c.dataset.k.split("|"); const a = agg[c.dataset.k];
-      showTip(e, `<b>${WD_LONG[d]} ${fmt(+m)}</b>` + (a ? `Average ${a.avg.toFixed(1)} vehicles<br>Max ${a.max} · ${a.n} snapshot${a.n > 1 ? "s" : ""}` : "No data yet"));
+      showTip(e, `<b>${WD_LONG[d]} ${fmt(+m)}</b>` + (a ? `Average ${a.avg.toFixed(1)} vehicles<br>Max ${a.max} · ${a.n} day${a.n > 1 ? "s" : ""}` : "No data yet"));
     });
     c.addEventListener("mouseleave", hideTip);
   });
@@ -221,15 +227,15 @@ function renderHeat(agg) {
 
 function renderBest(agg) {
   const ns = Object.values(agg).map(a => a.n);
-  const minN = Math.max(1, Math.min(3, Math.max(0, ...ns)));  // relaxes while data is scarce
-  document.getElementById("minn").textContent = minN;
+  const minN = Math.max(1, Math.min(3, Math.max(0, ...ns)));  // days; relaxes while data is scarce
+  document.getElementById("minn").textContent = minN === 1 ? "1 day" : `${minN} different days`;
   // Only slots when the plant is open (07:30-16:30): that's when you can actually go.
   const list = Object.entries(agg)
     .map(([k, a]) => { const [d, m] = k.split("|"); return { d, m: +m, ...a }; })
     .filter(x => x.n >= minN && x.m >= 7*60+30 && x.m <= 16*60+30)
     .sort((a, b) => a.avg - b.avg || b.n - a.n).slice(0, 6);
   document.getElementById("best").innerHTML = list.length
-    ? list.map(x => `<div><b>${WD_LONG[x.d]} ${fmt(x.m)}</b><span>${x.avg.toFixed(1)} vehicles avg · ${x.n} snapshot${x.n > 1 ? "s" : ""}</span></div>`).join("")
+    ? list.map(x => `<div><b>${WD_LONG[x.d]} ${fmt(x.m)}</b><span>${x.avg.toFixed(1)} vehicles avg · ${x.n} day${x.n > 1 ? "s" : ""}</span></div>`).join("")
     : `<span class="muted">Not enough data yet.</span>`;
 }
 
