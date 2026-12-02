@@ -11,7 +11,15 @@ ZONE = [(780, 540), (1300, 540), (1920, 880), (1920, 1080),
 # Spots inside ZONE that are occupied by parked cars, not the queue.
 EXCLUDE = [
     [(1175, 500), (1270, 500), (1270, 570), (1175, 570)],  # silver car parked by the tree
+    # Car parked right behind the booth. The booth hides its lower half, so its box is short and
+    # its anchor can land inside ZONE. Ends at x=825: cars turning left pass further right.
+    [(740, 585), (825, 585), (825, 620), (740, 620)],
 ]
+# A box lying almost entirely inside a bigger counted box, with its bottom edge at about the
+# same height (same distance from the camera), is the model boxing part of the same vehicle
+# twice. A car partly hidden behind another sits further back, so its bottom edge is higher.
+CONTAINED = 0.85
+SAME_DEPTH_PX = 12
 # Crop saved as the thumbnail (lanes area only).
 CROP = (780, 440, 1920, 1080)
 VEHICLE_CLASSES = [2, 3, 5, 7]  # COCO: car, motorcycle, bus, truck
@@ -44,6 +52,27 @@ def is_counted(box):
     return _inside(p, ZONE) and not any(_inside(p, e) for e in EXCLUDE)
 
 
+def _area(b):
+    return max(0, b[2] - b[0]) * max(0, b[3] - b[1])
+
+
+def _is_part_of(small, big):
+    """True if `small` is a second box on the same vehicle as `big`."""
+    if _area(small) >= _area(big):
+        return False
+    inter = (max(small[0], big[0]), max(small[1], big[1]),
+             min(small[2], big[2]), min(small[3], big[3]))
+    return (_area(inter) >= CONTAINED * _area(small)
+            and abs(small[3] - big[3]) <= SAME_DEPTH_PX)
+
+
+def counted_boxes(boxes):
+    """Indexes of boxes that count as separate vehicles in the queue."""
+    inside = [i for i, b in enumerate(boxes) if is_counted(b)]
+    return [i for i in inside
+            if not any(j != i and _is_part_of(boxes[i], boxes[j]) for j in inside)]
+
+
 def load_model():
     from ultralytics import YOLO
     return YOLO(MODEL_NAME)
@@ -58,9 +87,11 @@ def count(model, image_path):
     d.line(ZONE + [ZONE[0]], fill=(255, 255, 0), width=4)
     for e in EXCLUDE:
         d.line(e + [e[0]], fill=(255, 0, 0), width=3)
+    boxes = r.boxes.xyxy.tolist()
+    keep = set(counted_boxes(boxes))
     n = 0
-    for box, conf in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()):
-        if is_counted(box):
+    for i, (box, conf) in enumerate(zip(boxes, r.boxes.conf.tolist())):
+        if i in keep:
             n += 1
             d.rectangle(box, outline=(0, 255, 0), width=4)
             d.text((box[0] + 3, box[1] + 3), f"{conf:.2f}", fill=(0, 255, 0))
