@@ -245,10 +245,10 @@ function renderBest(agg) {
   const ns = Object.values(agg).map(a => a.n);
   const minN = Math.max(1, Math.min(3, Math.max(0, ...ns)));  // days; relaxes while data is scarce
   document.getElementById("minn").textContent = minN === 1 ? "1 day" : `${minN} different days`;
-  // Only slots when the plant is open (07:30-16:30): that's when you can actually go.
+  // Only slots you can still go in: opens 07:30, closes 16:30 (so the last slot is 16:15).
   const list = Object.entries(agg)
     .map(([k, a]) => { const [d, m] = k.split("|"); return { d, m: +m, ...a }; })
-    .filter(x => x.n >= minN && x.m >= 7*60+30 && x.m <= 16*60+30)
+    .filter(x => x.n >= minN && x.m >= 7*60+30 && x.m < 16*60+30)
     .sort((a, b) => a.avg - b.avg || b.n - a.n).slice(0, 6);
   document.getElementById("best").innerHTML = list.length
     ? list.map(x => `<div><b>${WD_LONG[x.d]} ${fmt(x.m)}</b><span>${x.avg.toFixed(1)} vehicles avg · ${x.n} day${x.n > 1 ? "s" : ""}</span></div>`).join("")
