@@ -33,14 +33,22 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--page); color: var(--ink);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 48px; }
+  h1 { font-size: 20px; margin: 0; line-height: 1.2; }
+  .top { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .top-in { max-width: 1100px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  .top-in .muted { margin: 2px 0 0; }
+  .logo { width: 40px; height: 40px; flex: none; }
+  .about { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--ink-2); font-size: 14px; }
+  .about p { margin: 8px 0; }
+  .about ul { margin: 8px 0; padding-left: 20px; }
+  .about li { margin: 4px 0; }
   h2 { font-size: 17px; margin: 0 0 4px; }
   .sub { color: var(--ink-2); margin: 0; }
   .muted { color: var(--muted); font-size: 13px; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
           padding: 16px; margin-top: 16px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 20px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 4px; }
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; background: transparent; color: var(--ink-2); padding: 6px 12px;
                 font: inherit; font-size: 13px; cursor: pointer; }
@@ -70,7 +78,6 @@
   table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
   th, td { padding: 3px 8px; border-bottom: 1px solid var(--grid); text-align: right; }
   th:first-child, td:first-child { text-align: left; }
-  #status { margin-top: 16px; }
   .snap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   button.link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; padding: 0; }
   button.link:hover { text-decoration: underline; }
@@ -79,12 +86,16 @@
 </style>
 </head>
 <body>
+<header class="top">
+  <div class="top-in">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2a78d6"/><path d="M14 38l4-11c1-3 3-5 6-5h16c3 0 5 2 6 5l4 11v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2H22v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z" fill="#fff"/><path d="M21 35l3-8h16l3 8z" fill="#2a78d6"/><circle cx="21" cy="40" r="2.5" fill="#2a78d6"/><circle cx="43" cy="40" r="2.5" fill="#2a78d6"/></svg>
+    <div>
+      <h1>PRT Huechuraba queue</h1>
+      <p class="muted" id="meta">Loading…</p>
+    </div>
+  </div>
+</header>
 <main>
-  <h1>PRT Huechuraba queue</h1>
-  <p class="sub">Vehicles in the inspection lanes, counted from the public camera every 15 minutes
-    (Mon–Sat, 06:30–16:30). Lower is better.</p>
-  <p class="muted" id="meta">Loading…</p>
-
   <div class="filters">
     <div><label>Day of month</label><span class="seg" id="f-dom">
       <button data-v="all" aria-pressed="true">All</button><button data-v="1-10">1–10</button>
@@ -92,12 +103,6 @@
     <div><label>Period</label><span class="seg" id="f-period">
       <button data-v="all" aria-pressed="true">All data</button><button data-v="28">Last 4 weeks</button></span></div>
   </div>
-
-  <section class="card">
-    <h2>Best times to go</h2>
-    <p class="muted">Lowest average count, among slots with at least <span id="minn"></span> snapshots.</p>
-    <div class="best" id="best"></div>
-  </section>
 
   <section class="card">
     <h2>Average vehicles by weekday and time</h2>
@@ -116,7 +121,28 @@
     <div class="snap-head"><h2 id="snap-title">Latest snapshot</h2><button id="snap-latest" class="link" hidden>Show latest</button></div>
     <div class="snap"><img id="snap" alt="Latest annotated camera snapshot of the inspection lanes"><span class="muted" id="snap-cap"></span></div>
   </section>
-  <p class="muted" id="status"></p>
+
+  <section class="card">
+    <h2>Best times to go</h2>
+    <p class="muted">Lowest average count during opening hours, among slots with at least <span id="minn"></span> snapshots.</p>
+    <div class="best" id="best"></div>
+  </section>
+
+  <footer class="about">
+    <h2>About</h2>
+    <p>Vehicles in the inspection lanes of PRT Huechuraba, counted automatically from the plant's public
+      camera every 15 minutes (Mon–Sat, 06:30–16:30; the plant opens at 07:30, earlier captures show the
+      queue that forms before opening). Lower is better.</p>
+    <ul>
+      <li>Unofficial project, not affiliated with TÜV Rheinland or PRT Huechuraba.</li>
+      <li>Counts come from an object-detection model and can be off by a car or two, especially when cars
+        hide behind each other at the far end of the lanes.</li>
+      <li>Only what the camera sees is counted: cars waiting outside its view (for example on the street)
+        are not included, and parked staff cars are excluded.</li>
+      <li>Captures can be skipped when the camera is offline; averages need a few weeks of data to be reliable.</li>
+    </ul>
+    <p class="muted" id="status"></p>
+  </footer>
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
