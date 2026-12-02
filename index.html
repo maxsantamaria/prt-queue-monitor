@@ -81,6 +81,14 @@
   .snap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   button.link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; padding: 0; }
   button.link:hover { text-decoration: underline; }
+  .day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+  .day-head h2 { margin: 0; }
+  .day-nav { display: flex; align-items: center; gap: 6px; }
+  .nav-btn, #day-pick { border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 8px; font: inherit; font-size: 14px; height: 32px; }
+  .nav-btn { width: 32px; padding: 0; font-size: 18px; line-height: 1; cursor: pointer; }
+  .nav-btn:disabled { opacity: .35; cursor: default; }
+  #day-pick { padding: 0 8px; }
   #day .hit { cursor: pointer; }
   #day .hit:focus { outline: none; stroke: var(--ink); stroke-width: 2; }
 </style>
@@ -112,7 +120,15 @@
   </section>
 
   <section class="card">
-    <h2 id="day-title">Latest day</h2>
+    <div class="day-head">
+      <h2 id="day-title">Latest day</h2>
+      <div class="day-nav">
+        <button id="day-prev" class="nav-btn" aria-label="Previous day">‹</button>
+        <select id="day-pick" aria-label="Choose a day"></select>
+        <button id="day-next" class="nav-btn" aria-label="Next day">›</button>
+        <button id="day-latest" class="link" hidden>Latest day</button>
+      </div>
+    </div>
     <p class="muted" id="day-sub"></p>
     <div id="day"></div>
   </section>
@@ -151,7 +167,7 @@ const WD_LONG = {Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Thu:"Thursday",Fri:"
 const SLOTS = []; for (let m = 6*60+30; m <= 16*60+30; m += 15) SLOTS.push(m);
 const fmt = m => `${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
 const slotOf = t => { const [h, mi] = t.split(":").map(Number); return Math.floor((h*60+mi)/15)*15; };
-const state = { dom: "all", period: "all", snap: null };  // snap: {date, time} chosen in the day chart; null = latest
+const state = { dom: "all", period: "all", snap: null, day: null };  // snap: {date, time} chosen in the day chart; day: date shown there; null = latest
 let rows = [];
 
 function parseCSV(text) {
@@ -243,7 +259,16 @@ function renderDay(agg) {
   const ok = rows.filter(x => x.status === "ok" && x.vehicles !== "");
   const el = document.getElementById("day");
   if (!ok.length) { el.innerHTML = `<span class="muted">No data yet.</span>`; return; }
-  const date = ok[ok.length-1].date, wd = ok[ok.length-1].weekday;
+  // Days with data, newest first. state.day = null follows the latest day as new data arrives.
+  const dates = [...new Set(ok.map(x => x.date))].sort().reverse();
+  if (state.day && !dates.includes(state.day)) state.day = null;
+  const date = state.day || dates[0], i = dates.indexOf(date);
+  const wd = ok.find(x => x.date === date).weekday;
+  const pick = document.getElementById("day-pick");
+  pick.innerHTML = dates.map(d => `<option value="${d}"${d === date ? " selected" : ""}>${ok.find(x => x.date === d).weekday} ${d}</option>`).join("");
+  document.getElementById("day-prev").disabled = i >= dates.length - 1;   // older
+  document.getElementById("day-next").disabled = i <= 0;                  // newer
+  document.getElementById("day-latest").hidden = i === 0;
   const pts = ok.filter(x => x.date === date).map(x => { const [h, m] = x.time.split(":").map(Number); return { m: h*60+m, v: +x.vehicles, t: x.time, row: x }; }).sort((a, b) => a.m - b.m);
   const typ = SLOTS.map(m => ({ m, a: agg[`${wd}|${m}`] })).filter(x => x.a);
   document.getElementById("day-title").textContent = `${WD_LONG[wd] || wd} ${date}`;
@@ -252,7 +277,7 @@ function renderDay(agg) {
   const x0 = SLOTS[0], x1 = SLOTS[SLOTS.length-1];
   const ymax = Math.max(4, ...pts.map(p => p.v), ...typ.map(x => x.a.avg));
   const X = m => L + (m - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1 - v / ymax) * (H - T - B);
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vehicle counts through the latest day">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vehicle counts through ${date}">`;
   const step = ymax > 12 ? 5 : 2;
   for (let v = 0; v <= ymax; v += step) s += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(${v ? "--grid" : "--axis"})"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   for (let m = 7*60; m <= x1; m += 60) s += `<text x="${X(m)}" y="${H-6}" text-anchor="middle">${fmt(m)}</text>`;
@@ -298,7 +323,17 @@ function render() {
   document.getElementById("status").textContent = `${r.length} snapshots over ${days} day${days === 1 ? "" : "s"} match the filters.`;
 }
 
-document.getElementById("snap-latest").addEventListener("click", () => { state.snap = null; render(); });
+document.getElementById("snap-latest").addEventListener("click", () => { state.snap = null; state.day = null; render(); });
+
+function showDay(d) { state.day = d; render(); }
+function stepDay(dir) {   // dir -1 = older, +1 = newer
+  const p = document.getElementById("day-pick"), j = p.selectedIndex - dir;
+  if (j >= 0 && j < p.options.length) showDay(j === 0 ? null : p.options[j].value);
+}
+document.getElementById("day-prev").addEventListener("click", () => stepDay(-1));
+document.getElementById("day-next").addEventListener("click", () => stepDay(1));
+document.getElementById("day-latest").addEventListener("click", () => showDay(null));
+document.getElementById("day-pick").addEventListener("change", e => showDay(e.target.selectedIndex === 0 ? null : e.target.value));
 
 for (const id of ["f-dom", "f-period"]) {
   document.getElementById(id).addEventListener("click", e => {
