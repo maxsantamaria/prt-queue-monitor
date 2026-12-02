@@ -64,10 +64,32 @@ def append_row(row):
         w.writerow(row)
 
 
+def slot_already_recorded(now):
+    """True if a successful capture already exists for this date and 15-minute slot.
+
+    Two triggers start this job (cron-job.org on time, GitHub's own schedule as a backup),
+    so without this check one slot could get two rows.
+    """
+    if not os.path.exists(CSV_PATH):
+        return False
+    date, slot = now.date().isoformat(), (now.hour * 60 + now.minute) // 15
+    with open(CSV_PATH, newline="") as f:
+        for r in csv.DictReader(f):
+            if r["date"] == date and r["status"] == "ok":
+                h, m = map(int, r["time"].split(":"))
+                if (h * 60 + m) // 15 == slot:
+                    return True
+    return False
+
+
 def main():
     now = datetime.now(TZ).replace(microsecond=0)
-    if "--force" not in sys.argv and not is_open(now):
+    force = "--force" in sys.argv
+    if not force and not is_open(now):
         print(f"{now.isoformat()}: outside opening hours, skipping")
+        return
+    if not force and slot_already_recorded(now):
+        print(f"{now.isoformat()}: this 15-minute slot is already recorded, skipping")
         return
     row = {"timestamp": now.isoformat(), "date": now.date().isoformat(),
            "weekday": WEEKDAYS[now.weekday()], "day_of_month": now.day,
