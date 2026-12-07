@@ -194,3 +194,4 @@ timestamp,date,weekday,day_of_month,time,vehicles,camera_age_s,status
 2026-12-07T13:45:32-03:00,2026-12-07,Mon,7,13:45,,,fetch_failed
 2026-12-07T14:00:36-03:00,2026-12-07,Mon,7,14:00,,,fetch_failed
 2026-12-07T14:15:23-03:00,2026-12-07,Mon,7,14:15,,,fetch_failed
+2026-12-07T14:30:33-03:00,2026-12-07,Mon,7,14:30,,,fetch_failed
