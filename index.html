@@ -156,6 +156,7 @@
       <li>Only what the camera sees is counted: cars waiting outside its view (for example on the street)
         are not included, and parked staff cars are excluded.</li>
       <li>Captures can be skipped when the camera is offline; averages need a few weeks of data to be reliable.</li>
+      <li>National holidays are left out, since the plant is closed.</li>
     </ul>
     <p class="muted" id="status"></p>
   </footer>
@@ -349,8 +350,9 @@ async function load() {
     if (!res.ok) throw new Error(res.status);
     rows = parseCSV(await res.text());
     const last = rows[rows.length-1];
-    const bad = rows.filter(x => x.status !== "ok").length;
-    document.getElementById("meta").textContent = `${rows.length} snapshots since ${rows[0].date} · last update ${last.date} ${last.time}` + (bad ? ` · ${bad} failed captures excluded` : "") + " · refreshes every 5 min";
+    const bad = rows.filter(x => x.status !== "ok" && x.status !== "holiday").length;
+    const hol = new Set(rows.filter(x => x.status === "holiday").map(x => x.date)).size;
+    document.getElementById("meta").textContent = `${rows.length} snapshots since ${rows[0].date} · last update ${last.date} ${last.time}` + (bad ? ` · ${bad} failed captures excluded` : "") + (hol ? ` · ${hol} holiday${hol > 1 ? "s" : ""} excluded` : "") + " · refreshes every 5 min";
     render();
   } catch (e) { document.getElementById("meta").textContent = "Could not load data/counts.csv (" + e.message + ")"; }
 }

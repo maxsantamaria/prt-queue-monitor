@@ -3,7 +3,8 @@
 Every 15 minutes (Mon–Sat, 06:30–16:30 Chile time; it opens 07:30 but people queue earlier) a GitHub Actions job grabs the
 [PRT Huechuraba camera](https://www.prt.tuv.com/prt-huechuraba) snapshot, counts the vehicles in
 the inspection lanes with YOLO11m, and commits the result. The goal: find the days and times
-with the shortest queue.
+with the shortest queue. Chilean national holidays are skipped (the plant is closed), using the
+[`holidays`](https://pypi.org/project/holidays/) package plus `EXTRA_CLOSED_DAYS` in `capture.py` for days decreed later.
 
 ## Where things are
 

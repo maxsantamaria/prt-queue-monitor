@@ -2,3 +2,4 @@
 torch
 torchvision
 ultralytics==8.4.224
+holidays==0.83

@@ -1,6 +1,6 @@
 """Take one snapshot of the PRT Huechuraba camera, count waiting vehicles, append to data/counts.csv.
 
-Usage: python capture.py [--force]   (--force skips the opening-hours check)
+Usage: python capture.py [--force]   (--force skips the opening-hours and holiday checks)
 """
 import csv
 import io
@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
+import holidays
 from PIL import Image
 
 import counter
@@ -29,6 +30,15 @@ FULL_DIR = os.path.join(ROOT, "out")   # full-size images, uploaded as workflow 
 FIELDS = ["timestamp", "date", "weekday", "day_of_month", "time", "vehicles",
           "camera_age_s", "status"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+# The plant is closed on national holidays. The `holidays` package covers Chile's fixed and
+# moved holidays; add here any extra day decreed later (e.g. an election day) as "YYYY-MM-DD".
+CL_HOLIDAYS = holidays.Chile()
+EXTRA_CLOSED_DAYS = {}   # {"YYYY-MM-DD": "reason"}
+
+
+def holiday_name(day):
+    """Name of the holiday on `day` (a date), or None if the plant should be open."""
+    return EXTRA_CLOSED_DAYS.get(day.isoformat()) or CL_HOLIDAYS.get(day)
 
 
 def is_open(now):
@@ -87,6 +97,10 @@ def main():
     force = "--force" in sys.argv
     if not force and not is_open(now):
         print(f"{now.isoformat()}: outside opening hours, skipping")
+        return
+    holiday = holiday_name(now.date())
+    if not force and holiday:
+        print(f"{now.isoformat()}: national holiday ({holiday}), plant closed, skipping")
         return
     if not force and slot_already_recorded(now):
         print(f"{now.isoformat()}: this 15-minute slot is already recorded, skipping")
