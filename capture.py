@@ -46,10 +46,19 @@ def is_open(now):
     return now.weekday() in OPEN_DAYS and OPEN_FROM <= hm <= OPEN_TO
 
 
-def fetch_image(attempts=5):
+# Seconds after the first attempt at which to try fetching the image. The quick retries cover the
+# camera's occasional empty responses; the last one, about 5 minutes in, rescues short outages
+# (on 2026-12-07 the camera server reset connections for stretches of 15 minutes to 2 hours).
+RETRY_AT = [0, 5, 15, 30, 300]
+
+
+def fetch_image():
     """Return (jpeg bytes, Last-Modified datetime or None). The camera sometimes returns an empty body."""
-    last_err = None
-    for i in range(attempts):
+    start, last_err = time.monotonic(), None
+    for at in RETRY_AT:
+        wait = start + at - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
         try:
             req = urllib.request.Request(f"{CAMERA_URL}?time={int(time.time() * 1000)}",
                                          headers={"User-Agent": "Mozilla/5.0"})
@@ -60,7 +69,7 @@ def fetch_image(attempts=5):
             return data, (parsedate_to_datetime(lm) if lm else None)
         except Exception as e:  # noqa: BLE001
             last_err = e
-            time.sleep(3 * (i + 1))
+            print(f"fetch attempt at +{int(time.monotonic() - start)}s failed: {e}")
     raise RuntimeError(f"could not fetch a valid image: {last_err}")
 
 

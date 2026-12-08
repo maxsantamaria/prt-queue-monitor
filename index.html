@@ -260,20 +260,29 @@ function renderDay(agg) {
   const ok = rows.filter(x => x.status === "ok" && x.vehicles !== "");
   const el = document.getElementById("day");
   if (!ok.length) { el.innerHTML = `<span class="muted">No data yet.</span>`; return; }
+  // Captures that ran but got no usable image. Holidays are left out entirely (plant closed).
+  const failed = rows.filter(x => x.status === "fetch_failed" || x.status === "stale_image");
   // Days with data, newest first. state.day = null follows the latest day as new data arrives.
-  const dates = [...new Set(ok.map(x => x.date))].sort().reverse();
+  const shown = ok.concat(failed);
+  const dates = [...new Set(shown.map(x => x.date))].sort().reverse();
   if (state.day && !dates.includes(state.day)) state.day = null;
   const date = state.day || dates[0], i = dates.indexOf(date);
-  const wd = ok.find(x => x.date === date).weekday;
+  const wdOf = d => shown.find(x => x.date === d).weekday, wd = wdOf(date);
   const pick = document.getElementById("day-pick");
-  pick.innerHTML = dates.map(d => `<option value="${d}"${d === date ? " selected" : ""}>${ok.find(x => x.date === d).weekday} ${d}</option>`).join("");
+  pick.innerHTML = dates.map(d => `<option value="${d}"${d === date ? " selected" : ""}>${wdOf(d)} ${d}</option>`).join("");
   document.getElementById("day-prev").disabled = i >= dates.length - 1;   // older
   document.getElementById("day-next").disabled = i <= 0;                  // newer
   document.getElementById("day-latest").hidden = i === 0;
-  const pts = ok.filter(x => x.date === date).map(x => { const [h, m] = x.time.split(":").map(Number); return { m: h*60+m, v: +x.vehicles, t: x.time, row: x }; }).sort((a, b) => a.m - b.m);
+  const mins = t => { const [h, m] = t.split(":").map(Number); return h*60+m; };
+  const pts = ok.filter(x => x.date === date).map(x => ({ m: mins(x.time), v: +x.vehicles, t: x.time, row: x })).sort((a, b) => a.m - b.m);
+  const miss = failed.filter(x => x.date === date).map(x => ({ m: slotOf(x.time), t: x.time,
+    why: x.status === "stale_image" ? "the camera image was frozen" : "the camera server didn't respond" }));
+  // Break the line wherever a failed capture sits between two points, so it doesn't imply data.
+  const segs = [];
+  pts.forEach((p, j) => { if (!j || miss.some(f => f.m > pts[j-1].m && f.m < p.m)) segs.push([]); segs[segs.length-1].push(p); });
   const typ = SLOTS.map(m => ({ m, a: agg[`${wd}|${m}`] })).filter(x => x.a);
   document.getElementById("day-title").textContent = `${WD_LONG[wd] || wd} ${date}`;
-  document.getElementById("day-sub").textContent = `Blue: that day's counts. Gray dashed: typical ${WD_LONG[wd] || wd} (average with current filters). Click a point to see its snapshot.`;
+  document.getElementById("day-sub").textContent = `Blue: that day's counts. Gray dashed: typical ${WD_LONG[wd] || wd} (average with current filters). Click a point to see its snapshot.` + (miss.length ? ` Gray bands with ×: capture failed (${miss.length}), no data.` : "");
   const W = 1000, H = 220, L = 34, R = 10, T = 10, B = 26;
   const x0 = SLOTS[0], x1 = SLOTS[SLOTS.length-1];
   const ymax = Math.max(4, ...pts.map(p => p.v), ...typ.map(x => x.a.avg));
@@ -283,7 +292,11 @@ function renderDay(agg) {
   for (let v = 0; v <= ymax; v += step) s += `<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(${v ? "--grid" : "--axis"})"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   for (let m = 7*60; m <= x1; m += 60) s += `<text x="${X(m)}" y="${H-6}" text-anchor="middle">${fmt(m)}</text>`;
   if (typ.length > 1) s += `<polyline fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4" points="${typ.map(x => `${X(x.m)},${Y(x.a.avg)}`).join(" ")}"/>`;
-  if (pts.length > 1) s += `<polyline fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" points="${pts.map(p => `${X(p.m)},${Y(p.v)}`).join(" ")}"/>`;
+  const bw = X(x0 + 15) - X(x0);
+  s += miss.map((f, k) => `<rect x="${X(f.m) - bw/2}" y="${T}" width="${bw}" height="${H-T-B}" fill="var(--empty)"/>` +
+    `<text x="${X(f.m)}" y="${Y(0) - 4}" text-anchor="middle" fill="var(--muted)" font-size="13">×</text>` +
+    `<rect class="miss" data-k="${k}" x="${X(f.m) - bw/2}" y="${T}" width="${bw}" height="${H-T-B}" fill="transparent" tabindex="0" aria-label="${f.t}: capture failed, ${f.why}"/>`).join("");
+  for (const g of segs) if (g.length > 1) s += `<polyline fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round" points="${g.map(p => `${X(p.m)},${Y(p.v)}`).join(" ")}"/>`;
   const sel = state.snap;
   s += pts.map((p, i) => {
     const on = sel && sel.date === p.row.date && sel.time === p.t;
@@ -292,6 +305,11 @@ function renderDay(agg) {
       `<circle class="hit" data-i="${i}" cx="${X(p.m)}" cy="${Y(p.v)}" r="14" fill="transparent" tabindex="0" role="button" aria-label="${p.t}: ${p.v} vehicles. Show snapshot"/>`;
   }).join("");
   el.innerHTML = s + `</svg>`;
+  el.querySelectorAll(".miss").forEach(r => {
+    const f = miss[r.dataset.k];
+    r.addEventListener("mousemove", e => showTip(e, `<b>${f.t}</b>Capture failed<br><span class="muted">${f.why[0].toUpperCase() + f.why.slice(1)}, so there is no count for this slot.</span>`));
+    r.addEventListener("mouseleave", hideTip);
+  });
   el.querySelectorAll(".hit").forEach(c => {
     const p = pts[c.dataset.i];
     c.addEventListener("mousemove", e => { const a = agg[`${wd}|${Math.floor(p.m/15)*15}`];
