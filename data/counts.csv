@@ -217,3 +217,4 @@ timestamp,date,weekday,day_of_month,time,vehicles,camera_age_s,status
 2026-12-08T09:30:32-03:00,2026-12-08,Tue,8,09:30,,,holiday
 2026-12-08T09:45:27-03:00,2026-12-08,Tue,8,09:45,,,holiday
 2026-12-09T06:30:30-03:00,2026-12-09,Wed,9,06:30,,,fetch_failed
+2026-12-09T06:45:27-03:00,2026-12-09,Wed,9,06:45,,,fetch_failed
