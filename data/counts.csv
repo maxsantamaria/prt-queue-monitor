@@ -335,3 +335,4 @@ timestamp,date,weekday,day_of_month,time,vehicles,camera_age_s,status
 2026-12-11T14:45:28-03:00,2026-12-11,Fri,11,14:45,,,fetch_failed
 2026-12-11T15:00:34-03:00,2026-12-11,Fri,11,15:00,1,30,ok
 2026-12-11T15:15:27-03:00,2026-12-11,Fri,11,15:15,0,12,ok
+2026-12-11T15:30:31-03:00,2026-12-11,Fri,11,15:30,,,fetch_failed
